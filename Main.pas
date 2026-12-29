@@ -124,6 +124,8 @@ type
     Layout11: TLayout;
     swchYTDLPParams: TSwitch;
     edtYTDLPParams: TEdit;
+    pgbDownload: TProgressBar;
+    lblStatus: TLabel;
     procedure btnSettingsClick(Sender: TObject);
     procedure FormCreate(Sender: TObject);
     procedure swchBigUISwitch(Sender: TObject);
@@ -183,6 +185,35 @@ var
 implementation
 
 {$R *.fmx}
+
+function ExtractPercentage(const Text: string): Integer;
+var
+  PercentPos: Integer;
+  PercentStr: string;
+begin
+  Result := -1;
+  PercentPos := Pos('%', Text);
+
+  // Строка прогресса загрузки: [download]  45.2% of ...
+  if (Pos('[download]', Text) > 0) and (PercentPos > 0) then
+  begin
+    PercentStr := Copy(Text, 1, PercentPos - 1);
+    PercentStr := Trim(Copy(PercentStr, LastDelimiter(' ', PercentStr) + 1));
+    // Убираем возможные не-цифры (например, "100.0")
+    if Pos('.', PercentStr) > 0 then
+      PercentStr := Copy(PercentStr, 1, Pos('.', PercentStr) - 1);
+    if TryStrToInt(PercentStr, Result) then
+      Exit;
+    Result := -1;
+  end
+  // Завершение: слияние или удаление временных файлов
+  else if (Pos('[Merger]', Text) > 0) or
+          (Pos('Deleting original file', Text) > 0) or
+          (Pos('has already been downloaded', Text) > 0) then
+  begin
+    Result := 100;
+  end;
+end;
 
 { Helper: экранирование поля для CSV }
 function EscapeCSV(const Value: string): string;
@@ -425,12 +456,17 @@ procedure TfrmMain.tmrRGBTimer(Sender: TObject);
 var
   t: Single;
   r, g, b: Byte;
+  color: TAlphaColor;
+  BarRect: TRectangle;
 begin
   t := GetTickCount / 700; // текущее время в секундах
   r := Round(127.5 + 127.5 * Sin(t));
   g := Round(127.5 + 127.5 * Sin(t + 2 * Pi / 3));
   b := Round(127.5 + 127.5 * Sin(t + 4 * Pi / 3));
-  rect1.Stroke.Color := TAlphaColorF.Create(r / 255, g / 255, b / 255, 1).ToAlphaColor;
+  color := TAlphaColorF.Create(r / 255, g / 255, b / 255, 1).ToAlphaColor;
+
+  // Переливание рамки
+  rect1.Stroke.Color := color;
 end;
 
 procedure TfrmMain.updBigUI();
@@ -562,6 +598,8 @@ var
   currentErrorURLNumber: Integer;
   R: TRegEx;
 begin
+  lblStatus.Text := 'Завершено.';
+
   log(Format('[INFO] СКАЧИВАНИЕ ЗАВЕРШЕНО %s', [Date.Now().ToISO8601(False)]));
 
   if Length(downloadErrors) > 0 then begin
@@ -623,6 +661,9 @@ end;
 
 procedure TfrmMain.downloadNext();
 begin
+  pgbDownload.Value := 0;
+  lblStatus.Text := '...';
+
   log(
       '[INFO] Началась обработка URL №'
           + (currentUrlProcessingIndex + 1).ToString()
@@ -726,6 +767,7 @@ begin
   downloadErrors := [];
   errorsUrlsNums := [];
   indicator2.Visible := False;
+  pgbDownload.Value := 0;  // <-- добавить
   updateIndicator();
   currentUrlProcessingIndex := 0;
 end;
@@ -860,12 +902,48 @@ begin
 end;
 
 procedure TfrmMain.dscmndYTDLNewLine(ASender: TObject; const ANewLine: string; AOutputType: TOutputType);
+var
+  CleanLine: string;
+  percent: Integer;
 begin
-  log(ANewLine);
-  if ANewLine.Contains('err') or ANewLine.Contains('Err') or ANewLine.Contains('ERR') then begin
-    SetLength(downloadErrors, Length(downloadErrors) + 1);
-    downloadErrors[High(downloadErrors)] := '#URL::' + (currentUrlProcessingIndex + 1).ToString() + '::' + ANewLine;
+  CleanLine := ANewLine.Trim;
+  if CleanLine = '' then Exit;
+
+  // 1. ФИЛЬТРАЦИЯ СПАМА ПРОГРЕССА
+  if CleanLine.StartsWith('[download]') and CleanLine.Contains('% of') then
+  begin
+    // Пропускаем промежуточные проценты, оставляем только 0%, 100% и ошибки
+    if not (CleanLine.Contains('  0.0%') or CleanLine.Contains('100.0%') or CleanLine.Contains('100%')) then
+    begin
+      // НО! Обновляем прогресс-бар
+      percent := ExtractPercentage(CleanLine);
+      if percent >= 0 then
+        pgbDownload.Value := percent;
+      Exit;
+    end;
   end;
+
+  // 2. ОБНОВЛЕНИЕ ПРОГРЕСС-БАРА для других событий
+  percent := ExtractPercentage(CleanLine);
+  if percent >= 0 then
+    pgbDownload.Value := percent;
+
+  // 3. УЛУЧШЕННЫЙ ПОИСК ОШИБОК
+  if CleanLine.StartsWith('ERROR:') or CleanLine.StartsWith('WARNING:') or CleanLine.Contains('ERROR:') then
+  begin
+    SetLength(downloadErrors, Length(downloadErrors) + 1);
+    downloadErrors[High(downloadErrors)] := '#URL::' + (currentUrlProcessingIndex + 1).ToString() + '::' + CleanLine;
+  end;
+
+  // 4. Добавляем в лог
+  log(CleanLine);
+
+  if CleanLine.StartsWith('[download] Destination:') then
+    lblStatus.Text := 'Загрузка: ' + ExtractFileName(CleanLine.Substring(23))
+  else if CleanLine.StartsWith('[Merger]') then
+    lblStatus.Text := 'Слияние потоков...'
+  else if CleanLine.Contains('has already been downloaded') then
+    lblStatus.Text := 'Уже скачано';
 end;
 
 procedure TfrmMain.dscmndYTDLTerminated(Sender: TObject);

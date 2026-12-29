@@ -23047,11 +23047,11 @@ object frmMain: TfrmMain
         Align = Client
         Hint = #1055#1086#1083#1077' '#1089' '#1074#1099#1074#1086#1076#1086#1084' yt-dlp'
         Size.Width = 383.000000000000000000
-        Size.Height = 444.000000000000000000
+        Size.Height = 424.000000000000000000
         Size.PlatformDefault = False
         TabOrder = 18
         Viewport.Width = 379.000000000000000000
-        Viewport.Height = 440.000000000000000000
+        Viewport.Height = 420.000000000000000000
       end
       object btnSaveLogs: TButton
         Align = Top
@@ -23105,6 +23105,22 @@ object frmMain: TfrmMain
           Size.PlatformDefault = False
           TabOrder = 0
           OnSwitch = swchUseTTSReportSwitch
+        end
+      end
+      object pgbDownload: TProgressBar
+        Align = Top
+        Orientation = Horizontal
+        Position.Y = 52.000000000000000000
+        Size.Width = 383.000000000000000000
+        Size.Height = 20.000000000000000000
+        Size.PlatformDefault = False
+        object lblStatus: TLabel
+          Align = Client
+          Size.Width = 383.000000000000000000
+          Size.Height = 20.000000000000000000
+          Size.PlatformDefault = False
+          Text = '...'
+          TabOrder = 70
         end
       end
     end
