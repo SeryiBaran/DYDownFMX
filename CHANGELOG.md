@@ -110,3 +110,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - progress bar
+
+## [1.4.8] - 2027-01-01
+
+### Fixed
+
+- fixed errors counting

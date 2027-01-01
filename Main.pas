@@ -906,8 +906,12 @@ var
   CleanLine: string;
   percent: Integer;
 begin
-  CleanLine := ANewLine.Trim;
+//  CleanLine := ANewLine.Trim;
+  CleanLine := ANewLine;
   if CleanLine = '' then Exit;
+
+  // в начале, чтобы выводить всё шо есть
+  log(CleanLine);
 
   // 1. ФИЛЬТРАЦИЯ СПАМА ПРОГРЕССА
   if CleanLine.StartsWith('[download]') and CleanLine.Contains('% of') then
@@ -929,14 +933,14 @@ begin
     pgbDownload.Value := percent;
 
   // 3. УЛУЧШЕННЫЙ ПОИСК ОШИБОК
-  if CleanLine.StartsWith('ERROR:') or CleanLine.StartsWith('WARNING:') or CleanLine.Contains('ERROR:') then
+  if CleanLine.ToLower().Contains('err')then
   begin
     SetLength(downloadErrors, Length(downloadErrors) + 1);
     downloadErrors[High(downloadErrors)] := '#URL::' + (currentUrlProcessingIndex + 1).ToString() + '::' + CleanLine;
   end;
 
   // 4. Добавляем в лог
-  log(CleanLine);
+//  log(CleanLine);
 
   if CleanLine.StartsWith('[download] Destination:') then
     lblStatus.Text := 'Загрузка: ' + ExtractFileName(CleanLine.Substring(23))
